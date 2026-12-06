@@ -1,2 +1,21 @@
-# bencao-zhongyaoxue
-TCM materia medica study web app
+# 本草 · 中药学修习
+
+一个纯前端的中药学学习网页：各论 367 味药（掌握 / 熟悉 / 了解）、总论 8 专题 96 题、临证备要 30 味重点药速查与 42 题用量禁忌小测。
+
+- 在线访问：<https://tomorrow-lin.github.io/bencao-zhongyaoxue/>
+- 单文件应用，无需后端，打开即用
+- 学习记录保存在各自浏览器的 localStorage 中
+
+## 本地使用
+
+下载/克隆后直接打开 `index.html` 即可；也可以在该目录运行静态服务器：
+
+```powershell
+node serve.js
+```
+
+然后浏览器访问 `http://127.0.0.1:8080/`。
+
+## 内容说明
+
+依据全国中医药行业高等教育“十五五”规划教材《中药学》教学大纲整理，供学习复习使用，具体以教材与课堂为准。
