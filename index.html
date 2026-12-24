@@ -150,6 +150,7 @@ h1,h2,h3,h4,p{margin:0}
 .nbody .dc-row{padding:8px 0}
 .backlink{font-size:11px;color:var(--green);letter-spacing:.04em;margin-bottom:8px;display:inline-block}
 .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.levels.two{grid-template-columns:repeat(2,1fr)}
 .lvcard{
   position:relative;text-align:left;padding:13px 12px 12px;border-radius:16px;
   background:var(--card);border:1px solid var(--line);transition:.18s;overflow:hidden;
@@ -1020,6 +1021,8 @@ let sheet = { type: null, cat: null, id: null, count: 10, mode: 'mix' };
 function poolFor(scope) {
   if (scope === 'all') return DATA;
   if (scope === 'wrong') return DATA.filter(h => S.wrong[h.id]);
+  if (scope === 'core') return DATA.filter(h => h.lv === 1 || h.lv === 2);
+  if (scope === 'low') return DATA.filter(h => h.lv === 3);
   if (scope === 'lv1' || scope === 'lv2' || scope === 'lv3') return DATA.filter(h => h.lv === Number(scope.slice(2)));
   if (scope.startsWith('cat:')) return DATA.filter(h => h.c === scope.slice(4));
   if (scope.startsWith('drug:')) return DATA.filter(h => h.id === Number(scope.slice(5)));
@@ -1219,7 +1222,7 @@ function navHtml() {
 function brand() {
   return `<header class="brand">
     <div class="seal">本</div>
-    <div><h1>本草</h1><p>中药学 · 三阶 · 总论</p></div>
+    <div><h1>本草</h1><p>中药学 · 分级 · 总论</p></div>
     <div class="spacer"></div>
     <div class="streak">🔥 连续 <b>${streak()}</b> 天</div>
   </header>`;
@@ -1227,8 +1230,8 @@ function brand() {
 function homeView() {
   const t = today(); const p = Math.min(100, Math.round(t.q / GOAL * 100));
   const acc = t.q ? Math.round(t.r / t.q * 100) : 0;
-  const lvMastered = n => DATA.filter(h => h.lv === n && (S.items[h.id] || {}).score >= 3).length;
-  const lvTotal = n => DATA.filter(h => h.lv === n).length;
+  const lvMastered = levels => DATA.filter(h => levels.includes(h.lv) && (S.items[h.id] || {}).score >= 3).length;
+  const lvTotal = levels => DATA.filter(h => levels.includes(h.lv)).length;
   const wc = wrongCount();
   const chapRows = CATS.map((c, i) => {
     const list = DATA.filter(h => h.c === c);
@@ -1251,7 +1254,7 @@ function homeView() {
         <div class="ring" style="--p:${p}"><div class="rin"><b>${t.q}</b><span>/ ${GOAL} 题</span></div></div>
         <div class="hero-copy">
           <h2>${t.q >= GOAL ? '今日功课已圆满' : t.q ? '温故而知新' : '开卷有益'}</h2>
-          <p>${t.q >= GOAL ? '可再修一组，或去总论/错题本巩固。' : '辨功效、明主治、通医理。默认优先掌握药。'}</p>
+          <p>${t.q >= GOAL ? '可再修一组，或去总论/错题本巩固。' : '辨功效、明主治、通医理。掌握·熟悉一类，了解单列。'}</p>
           <button class="go" data-act="start" data-scope="all" data-count="10">开始修习 <span>→</span></button>
         </div>
       </div>
@@ -1276,14 +1279,17 @@ function homeView() {
       <span class="chap-arrow">›</span>
     </button>
 
-    <div class="sec-head"><h3>三阶修习</h3><small>按教材要求分级</small></div>
-    <div class="levels">
-      ${[1, 2, 3].map(n => `<button class="lvcard l${n}" data-act="level" data-scope="lv${n}">
-        <span class="sealmark">${n === 1 ? '甲' : n === 2 ? '乙' : '丙'}</span>
-        <div class="lvname">${LV[n]}</div>
-        <div class="lvnum">${lvTotal(n)}<small>味</small></div>
-        <div class="lvtip">已掌握 ${lvMastered(n)} 味</div>
-        <div class="lvbar"><i style="width:${pct(lvMastered(n), lvTotal(n))}%"></i></div>
+    <div class="sec-head"><h3>分组修习</h3><small>掌握·熟悉为一类，了解单列</small></div>
+    <div class="levels two">
+      ${[
+        { key: 'core', name: '掌握 · 熟悉', title: '掌握·熟悉药', levels: [1, 2], cls: 'l1', seal: '甲' },
+        { key: 'low', name: '了解', title: '了解药', levels: [3], cls: 'l3', seal: '乙' }
+      ].map(g => `<button class="lvcard ${g.cls}" data-act="level" data-scope="${g.key}" data-title="${g.title}">
+        <span class="sealmark">${g.seal}</span>
+        <div class="lvname">${g.name}</div>
+        <div class="lvnum">${lvTotal(g.levels)}<small>味</small></div>
+        <div class="lvtip">已掌握 ${lvMastered(g.levels)} 味</div>
+        <div class="lvbar"><i style="width:${pct(lvMastered(g.levels), lvTotal(g.levels))}%"></i></div>
       </button>`).join('')}
     </div>
 
@@ -1622,10 +1628,13 @@ function statsView() {
   const learned = seenCount(), mastered = masteredCount();
   const ta = totalAnswered(), tr = totalRight();
   const acc = ta ? Math.round(tr / ta * 100) : 0;
-  const lvStats = [1, 2, 3].map(n => {
-    const list = DATA.filter(h => h.lv === n);
+  const lvStats = [
+    { name: '掌握 · 熟悉', levels: [1, 2] },
+    { name: '了解', levels: [3] }
+  ].map(g => {
+    const list = DATA.filter(h => g.levels.includes(h.lv));
     const m = list.filter(h => (S.items[h.id] || {}).score >= 3).length;
-    return { n, total: list.length, m };
+    return { name: g.name, total: list.length, m };
   });
   const days = [];
   for (let i = 13; i >= 0; i--) {
@@ -1649,8 +1658,8 @@ function statsView() {
       <div class="tile"><b>${acc}%</b><small>累计正确率 · ${ta} 题</small></div>
       <div class="tile"><b style="color:var(--red)">${streak()}</b><small>连续修习天数</small></div>
     </div>
-    <div class="card panel"><h3>三阶掌握 <small>${mastered} / ${DATA.length}</small></h3>
-      ${lvStats.map(x => `<div class="bar-row"><span class="name">${LV[x.n]}药</span><span class="track"><i style="width:${pct(x.m, x.total)}%"></i></span><b>${x.m}/${x.total}</b></div>`).join('')}
+    <div class="card panel"><h3>分组掌握 <small>${mastered} / ${DATA.length}</small></h3>
+      ${lvStats.map(x => `<div class="bar-row"><span class="name">${x.name}</span><span class="track"><i style="width:${pct(x.m, x.total)}%"></i></span><b>${x.m}/${x.total}</b></div>`).join('')}
     </div>
     <div class="card panel"><h3>近十四日 <small>每日答题数</small></h3>
       <div class="days">${days.map(d => `<div class="d ${d.q ? 'on' : ''}"><i style="height:${Math.max(2, Math.round(d.q / maxQ * 56))}px"></i><span>${d.label}</span></div>`).join('')}</div>
@@ -1686,10 +1695,10 @@ function meView() {
     </div>
     <div class="card panel" style="margin-top:12px">
       <h3>关于题库</h3>
-      <p class="note" style="margin:0">收录全国中医药行业高等教育“十五五”规划教材《中药学》教学大纲中“掌握、熟悉、了解”三阶药物 <b>${DATA.length}</b> 味，按 ${CATS.length} 章编排；总论另设 ${TOPICS.length} 个专题、${THEORY.length} 题，临证备要另列 ${NOTES.length} 味重点药的用量与禁忌，并配 ${NQ.length} 题小测，均单独入口、单独记录。</p>
+      <p class="note" style="margin:0">收录全国中医药行业高等教育“十五五”规划教材《中药学》教学大纲中“掌握、熟悉、了解”药物 <b>${DATA.length}</b> 味，按 ${CATS.length} 章编排；修习时把掌握·熟悉合为一类，了解单列。总论另设 ${TOPICS.length} 个专题、${THEORY.length} 题，临证备要另列 ${NOTES.length} 味重点药的用量与禁忌，并配 ${NQ.length} 题小测，均单独入口、单独记录。</p>
       <p class="note">每题从同章节或相近药物中取干扰项，答完即见功效、主治与要点。如本校教学大纲的等级划分有差异，可在 <code>src/data*.js</code> 中调整 <code>lv</code>（1 掌握 / 2 熟悉 / 3 了解）。</p>
     </div>
-    <p class="note" style="text-align:center;margin-top:18px">修习次第：先掌握，再熟悉，后了解。</p>
+    <p class="note" style="text-align:center;margin-top:18px">修习次第：先掌握·熟悉，后了解。</p>
   </main>`;
 }
 
@@ -1712,7 +1721,7 @@ function renderSheet() {
     root.innerHTML = `<div class="mask" data-act="close-sheet"><div class="sheet">
       <div class="grab"></div>
       <h3>${esc(sheet.cat)}</h3>
-      <p class="s-sub">共 ${list.length} 味 · 掌握 ${counts[0]} / 熟悉 ${counts[1]} / 了解 ${counts[2]}</p>
+      <p class="s-sub">共 ${list.length} 味 · 掌握/熟悉 ${counts[0] + counts[1]} / 了解 ${counts[2]}</p>
       <div class="field"><label>题量</label><div class="seg">
         ${[10, 20, 0].map(n => `<button class="${sheet.count === n ? 'on' : ''}" data-act="sheet-count" data-count="${n}">${n === 0 ? '全部' : n + ' 题'}</button>`).join('')}
       </div></div>
@@ -1759,7 +1768,12 @@ document.addEventListener('click', e => {
   switch (act) {
     case 'nav': view = el.dataset.view; render(); window.scrollTo(0, 0); break;
     case 'start': startSession({ scope: el.dataset.scope || 'all', count: Number(el.dataset.count) || 10 }); break;
-    case 'level': startSession({ scope: el.dataset.scope, count: 10, title: LV[Number(el.dataset.scope.slice(2))] + '药' }); break;
+    case 'level': {
+      const scope = el.dataset.scope;
+      const title = el.dataset.title || ((LV[Number(scope.slice(2))] || '') + '药');
+      startSession({ scope, count: 10, title });
+      break;
+    }
     case 'chapter': openChapter(el.dataset.cat); break;
     case 'sheet-count': sheet.count = Number(el.dataset.count); renderSheet(); break;
     case 'sheet-mode': sheet.mode = el.dataset.mode; renderSheet(); break;
