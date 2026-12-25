@@ -186,7 +186,7 @@ h1,h2,h3,h4,p{margin:0}
 /* ---------- 底部导航 ---------- */
 .nav{
   position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:460px;z-index:50;
-  display:grid;grid-template-columns:repeat(4,1fr);
+  display:grid;grid-template-columns:repeat(5,1fr);
   padding:7px 8px calc(7px + env(safe-area-inset-bottom));
   background:rgba(250,247,238,.92);backdrop-filter:blur(14px);
   border-top:1px solid var(--line);
@@ -378,6 +378,43 @@ h1,h2,h3,h4,p{margin:0}
   #app{background:var(--paper);background-image:radial-gradient(rgba(110,88,45,.055) 1px,transparent 1px);background-size:22px 22px;box-shadow:0 0 60px rgba(70,55,25,.13)}
 }
 
+/* 总览 */
+.ov-search{
+  width:100%;padding:12px 14px;border-radius:13px;border:1px solid var(--line);
+  background:var(--card);font-size:13px;color:var(--ink);outline:none;margin:2px 0 8px;font-family:var(--sans);
+}
+.ov-search::placeholder{color:#b3a98f}
+.ov-search:focus{border-color:#a9bda4;box-shadow:0 0 0 3px rgba(60,90,70,.08)}
+.ov-total{font-size:11px;color:var(--muted);margin:0 2px 4px;letter-spacing:.02em}
+.ov-cat{margin-top:22px}
+.ov-cat h2{
+  font-family:var(--serif);font-size:20px;letter-spacing:.08em;font-weight:700;
+  display:flex;align-items:baseline;gap:8px;margin:0 2px 10px;
+}
+.ov-cat h2 .ov-count{
+  font-family:var(--sans);font-size:11px;color:var(--muted);font-weight:400;letter-spacing:.02em;
+}
+.ov-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ov-card{
+  display:flex;flex-direction:column;gap:4px;text-align:left;min-width:0;
+  background:var(--card);border:1px solid var(--line);border-radius:13px;
+  padding:9px 9px 10px;min-height:72px;box-shadow:var(--shadow);transition:.15s;
+}
+.ov-card:active{transform:scale(.98)}
+.ov-card b{font-family:var(--serif);font-size:15px;letter-spacing:.02em;line-height:1.3;color:var(--ink)}
+.ov-subtag{font-size:9px;color:#8b7a5b;line-height:1.4;letter-spacing:.01em}
+.ov-eff{font-size:10px;line-height:1.55;color:var(--muted);flex:1;word-break:break-word}
+.qtag.review{color:#8d3a25;border-color:#e7c7b8;background:var(--red-l)}
+.prevbtn{
+  flex:0 0 auto;font-size:10.5px;color:var(--green);border:1px solid #cfdcc9;
+  background:var(--green-l);padding:5px 8px;border-radius:99px;white-space:nowrap;letter-spacing:.01em;
+}
+@media (max-width:380px){
+  .ov-grid{gap:6px}
+  .ov-card{padding:7px 6px 8px}
+  .ov-eff{font-size:9.5px}
+  .ov-card b{font-size:14px}
+}
 </style>
 </head>
 <body>
@@ -963,6 +1000,21 @@ const GOAL = 30;
 const KEY_SX = new Set(['麻黄', '桂枝', '石膏', '知母', '黄芩', '黄连', '黄柏', '金银花', '连翘', '生地黄', '大黄', '附子', '干姜', '肉桂', '茯苓', '陈皮', '川芎', '丹参', '半夏', '人参', '黄芪', '白术', '甘草', '当归', '熟地黄', '柴胡', '葛根', '白芍', '五味子', '山茱萸']);
 const GY_COUNT = {};
 DATA.forEach(h => { GY_COUNT[h.gy] = (GY_COUNT[h.gy] || 0) + 1; });
+/* 教材小节顺序（用于总览分组） */
+const SUB_ORDER = {
+  '解表药': ['发散风寒', '发散风热'],
+  '清热药': ['清热泻火', '清热燥湿', '清热解毒', '清热凉血', '清虚热'],
+  '泻下药': ['攻下', '润下', '峻下逐水'],
+  '祛风湿药': ['祛风寒湿', '祛风湿热', '祛风湿强筋骨'],
+  '利水渗湿药': ['利水消肿', '利尿通淋', '利湿退黄'],
+  '止血药': ['凉血止血', '化瘀止血', '收敛止血', '温经止血'],
+  '活血化瘀药': ['活血止痛', '活血调经', '活血疗伤', '破血消癥'],
+  '化痰止咳平喘药': ['温化寒痰', '清化热痰', '止咳平喘'],
+  '安神药': ['重镇安神', '养心安神'],
+  '平肝息风药': ['平抑肝阳', '息风止痉'],
+  '补虚药': ['补气', '补阳', '补血', '补阴'],
+  '收涩药': ['固表止汗', '敛肺涩肠', '固精缩尿止带']
+};
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1094,7 +1146,7 @@ function startSession({ scope = 'all', mode = 'mix', count = 10, title = '', gro
   const picked = pickWeighted(pool, n);
   const qs = picked.map(d => makeQuestion(d, mode)).filter(Boolean);
   if (!qs.length) { toast('题目生成失败，请重试'); return; }
-  sess = { kind: 'drug', qs, idx: 0, answers: [], start: Date.now(), scope, mode, count: n, title, group, done: false };
+  sess = { kind: 'drug', qs, idx: 0, answers: [], start: Date.now(), scope, mode, count: n, title, group, baseCount: n, reviewAdded: false, done: false };
   view = 'quiz'; render(); window.scrollTo(0, 0);
 }
 function theoryWeight(q) {
@@ -1196,11 +1248,34 @@ function answer(i) {
     if (fb && fb.getBoundingClientRect().bottom > window.innerHeight) fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 }
+function makeReviewQuestion(q) {
+  return { ...q, options: shuffle(q.options.map(o => ({ ...o }))), review: true };
+}
 function nextQ() {
   if (!sess || sess.done) return;
   if (!sess.answers[sess.idx]) return;
+  // 百词斩式：本轮答完后，把本轮答错的药再出现一次
+  if (sess.kind === 'drug' && !sess.reviewAdded && sess.idx + 1 >= sess.baseCount) {
+    sess.reviewAdded = true;
+    const wrong = [];
+    for (let i = 0; i < sess.baseCount; i++) {
+      const a = sess.answers[i];
+      if (a && !a.ok) wrong.push(sess.qs[i]);
+    }
+    if (wrong.length) {
+      wrong.forEach(q => sess.qs.push(makeReviewQuestion(q)));
+      toast(`本轮有 ${wrong.length} 道错题，最后再出现一次`);
+    }
+  }
   if (sess.idx + 1 >= sess.qs.length) { sess.done = true; view = 'result'; render(); window.scrollTo(0, 0); return; }
   sess.idx++; render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function prevDrugQuestion() {
+  if (!sess || sess.kind !== 'drug') return null;
+  for (let k = sess.idx - 1; k >= 0; k--) {
+    if (sess.answers[k] && sess.qs[k] && sess.qs[k].drug) return sess.qs[k];
+  }
+  return null;
 }
 function quitQuiz() {
   if (!sess) { view = 'home'; render(); return; }
@@ -1219,7 +1294,7 @@ const ICONS = {
 };
 function navHtml() {
   if (view === 'quiz' || view === 'result' || view === 'theory' || view === 'notes') return '';
-  const items = [['home', '修习', 'study'], ['book', '错题', 'wrong'], ['stats', '数据', 'chart'], ['me', '我的', 'me']];
+  const items = [['home', '修习', 'study'], ['overview', '总览', 'book'], ['book', '错题', 'wrong'], ['stats', '数据', 'chart'], ['me', '我的', 'me']];
   return `<nav class="nav">${items.map(([v, t, ic]) =>
     `<button data-act="nav" data-view="${v}" class="${view === v || (v === 'home' && view === 'home') ? 'on' : ''}">${ICONS[ic]}<span>${t}</span></button>`).join('')}</nav>`;
 }
@@ -1312,6 +1387,58 @@ function homeView() {
     <div class="card chapcard">${chapRows}</div>
     <p class="note" style="text-align:center;margin-top:18px">分章修习也按两类：掌握·熟悉 / 了解；答题后会标出更细的教材分类。</p>
   </main>`;
+}
+
+function overviewView() {
+  const cats = CATS.map(cat => {
+    const list = DATA.filter(h => h.c === cat).slice();
+    const order = SUB_ORDER[cat] || [];
+    list.sort((a, b) => {
+      const ia = order.indexOf(a.sub || ''), ib = order.indexOf(b.sub || '');
+      if (ia !== ib) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      return a.id - b.id;
+    });
+    const cards = list.map(h => {
+      const search = (h.n + ' ' + h.gy + ' ' + h.c + ' ' + (h.sub || '')).toLowerCase();
+      return `<button class="ov-card" data-act="detail" data-id="${h.id}" data-search="${esc(search)}">
+        <b>${esc(h.n)}</b>
+        ${h.sub ? `<span class="ov-subtag">${esc(h.sub)}</span>` : ''}
+        <span class="ov-eff">${esc(h.gy)}</span>
+      </button>`;
+    }).join('');
+    return `<section class="ov-cat" data-cat="${esc(cat)}" data-total="${list.length}">
+      <h2>${esc(cat)}<span class="ov-count">${list.length} 味</span></h2>
+      <div class="ov-grid">${cards}</div>
+    </section>`;
+  }).join('');
+  return `<main class="view">
+    ${brand()}
+    <div class="page-head"><div><h2>中药总览</h2><p>${DATA.length} 味 · 按中药大类排列 · 点卡片看主治与要点</p></div></div>
+    <input id="ovSearch" class="ov-search" type="search" placeholder="搜药名、功效、大类、小节…">
+    <div class="ov-total" id="ovTotal">共 ${DATA.length} 味</div>
+    ${cats}
+    <p class="note" style="text-align:center;margin-top:18px">药名 + 功效 + 教材小节标签；不分练习组，只作查阅。</p>
+  </main>`;
+}
+function overviewFilter() {
+  const input = document.getElementById('ovSearch');
+  const q = (input && input.value || '').trim().toLowerCase();
+  let total = 0;
+  document.querySelectorAll('.ov-cat').forEach(cat => {
+    let shown = 0;
+    cat.querySelectorAll('.ov-card').forEach(card => {
+      const ok = !q || (card.dataset.search || '').toLowerCase().includes(q);
+      card.classList.toggle('hide', !ok);
+      if (ok) shown++;
+    });
+    cat.classList.toggle('hide', shown === 0);
+    const cnt = cat.querySelector('.ov-count');
+    const all = Number(cat.dataset.total) || 0;
+    if (cnt) cnt.textContent = q ? `${shown} / ${all} 味` : `${all} 味`;
+    total += shown;
+  });
+  const tot = document.getElementById('ovTotal');
+  if (tot) tot.textContent = q ? `找到 ${total} 味` : `共 ${DATA.length} 味`;
 }
 
 function theoryHomeView() {
@@ -1441,6 +1568,7 @@ function quizView() {
   const q = sess.qs[sess.idx];
   const a = sess.answers[sess.idx];
   const d = q.drug;
+  const prev = prevDrugQuestion();
   const answered = !!a;
   const opts = q.options.map((o, i) => {
     let cls = 'opt';
@@ -1462,10 +1590,11 @@ function quizView() {
       <button class="close" data-act="quit" aria-label="退出">×</button>
       <div class="ptrack"><i style="width:${pctDone}%"></i></div>
       <div class="pnum">${sess.idx + 1} / ${sess.qs.length}</div>
+      ${prev ? `<button class="prevbtn" data-act="prev-herb">‹ 上一页</button>` : ''}
     </div>
     <div class="qbody">
       <div class="qcard">
-        <div class="qmeta"><span class="qtag ${q.type === 'zz' ? 'gold' : ''}">${q.label}</span><span class="hint">${sess.title || '综合修习'} · 选择最符合教材的一项</span></div>
+        <div class="qmeta"><span class="qtag ${q.type === 'zz' ? 'gold' : ''}">${q.label}</span>${q.review ? '<span class="qtag review">错题重现</span>' : ''}<span class="hint">${sess.title || '综合修习'} · 选择最符合教材的一项</span></div>
         ${title}
         ${q.type !== 'fan' ? `<p class="qhint">${d.c} · ${LV[d.lv]}药</p>` : `<p class="qhint">${LV[d.lv]}药 · 从四味药中辨出对应者</p>`}
         <div class="opts">${opts}</div>
@@ -1806,6 +1935,7 @@ document.addEventListener('click', e => {
       break;
     }
     case 'opt': answer(Number(el.dataset.i)); break;
+    case 'prev-herb': { const q = prevDrugQuestion(); if (q) openDetail(q.drug.id); break; }
     case 'next': nextQ(); break;
     case 'again': {
       if (sess && sess.kind === 'theory') {
@@ -1871,6 +2001,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   if (e.target && e.target.id === 'noteSearch') notesFilter();
+  if (e.target && e.target.id === 'ovSearch') overviewFilter();
 });
 document.addEventListener('keydown', e => {
   if (view !== 'quiz' || !sess) return;
@@ -1896,6 +2027,7 @@ function render() {
   else if (view === 'result') html = resultView();
   else if (view === 'theory') html = theoryHomeView();
   else if (view === 'notes') html = notesView();
+  else if (view === 'overview') html = overviewView();
   else if (view === 'book') html = bookView();
   else if (view === 'stats') html = statsView();
   else if (view === 'me') html = meView();
@@ -1907,7 +2039,7 @@ render();
 
 // 支持 ?view=theory / book / stats / me 直接打开某一页
 const QV = new URLSearchParams(location.search).get('view');
-if (['home', 'theory', 'notes', 'book', 'stats', 'me'].includes(QV)) { view = QV; render(); }
+if (['home', 'theory', 'notes', 'overview', 'book', 'stats', 'me'].includes(QV)) { view = QV; render(); }
 
 </script>
 </body>
